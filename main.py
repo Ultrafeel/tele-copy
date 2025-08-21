@@ -100,7 +100,7 @@ async def main():
 
         print(f"Fetching messages from dst_chat_id {dst_title}...")
         collector_for_all_message_ids_in_dst_chat_id =await collect_messages(tg, dst_chat_id)
-        print(f"Got: {len(collector_for_all_message_ids_in_src_chat)} messages from destination chat")
+        print(f"Got: {len(collector_for_all_message_ids_in_dst_chat_id)} messages from destination chat")
 
         print("Processing...")
         links = await handle_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)

@@ -11,8 +11,41 @@ ALLOWED_MESSAGE_TYPES= [
 ]
 
 
+async def forward_source_messages(tg: TelegramClient, messages_list: list[int]) -> None:
+    i: int = -1
+    for message_id in reversed(messages_list): #the last message or first message when reversed prints out channel name!
+        i+=1
+        message = await tg.get_messages(SOURCE_ID, ids=message_id)
 
+        # Check if the message is of type Message and not MessageService
+        if type(message) not in ALLOWED_MESSAGE_TYPES:
+            if i!=0:
+                print()
+                print(f"Error: Fetched message is a {type(message)} instead of one of these: \n{ALLOWED_MESSAGE_TYPES}")
+                print()
+                print(f"message raising error: --> \n{message}")
+                print()
+            continue
+        
+        fwds = [ message.forward, message.fwd_from, message.forwards]
+        drop_author: bool = False
+        if fwds.count(None) >= 1:
+            if fwds.count(None) < 3:
+                print()
+                print(f" Interesting forward found {type(message)}")
+                print()
+            else:
+                if message.from_id is not None and message.from_id.user_id == 111111111:
+                    drop_author = True
 
+        forwarded_message = await tg.forward_messages(DESTINATION_ID, message, silent=True,drop_author=drop_author)
+
+        if message.pinned:
+            smessage = await forwarded_message.pin( notify=False)
+            # Pin a message, then delete the service message
+            # smessage = await tg.pin_message(DESTINATION_ID, forwarded_message.id)
+            await smessage.delete()
+    return True 
 
 async def handle_source_messages(tg: TelegramClient, messages_list: list[int]) -> None:
     src_dst_link = {}

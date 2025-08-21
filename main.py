@@ -25,7 +25,7 @@ import pickle
 from sys import exit
 from telethon.sessions.sqlite import PeerChannel, PeerChat
 from telethon.tl.types import Message, MessageReplyHeader
-from utils.telegram.messages import collect_messages, handle_source_messages
+from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
 
 
@@ -103,7 +103,10 @@ async def main():
         print(f"Got: {len(collector_for_all_message_ids_in_dst_chat_id)} messages from destination chat")
 
         print("Processing...")
-        links = await handle_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
+        if getenv("FORWARD_MESSAGES", None) == "true":
+            links = await forward_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
+        else:
+            links = await handle_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
 
         print("...done.")
         print(f"Source to Destination Message ID Links ----> {links}")

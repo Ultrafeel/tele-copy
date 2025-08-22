@@ -1,7 +1,8 @@
 from os import getenv
 from telethon.sync import TelegramClient
-from telethon.tl.types import User, Channel
+from telethon.tl.types import User, Channel, ForumTopic
 from dotenv import load_dotenv, find_dotenv
+from typing import Tuple, Optional
 
 
 def get_title(entity):
@@ -14,30 +15,55 @@ def get_title(entity):
         return entity.title
 
 
-async def get_chat_ids(tg: TelegramClient):
+async def get_chat_ids(tg: TelegramClient, show_topics: bool = False):
     '''
     Get Dialogs: Chats, Groups and Channels from Telegram Client.
+    If show_topics is True, also list topics for each chat.
     '''
-    #get chats, groups and channels
+    # Get chats, groups and channels
     dialogs = await tg.get_dialogs()
+    
     # Print information about each chat
     for dialog in dialogs:
-        print(f'Chat ID: {dialog.id}, Chat Name: {dialog.name}')
+        print(f'\nChat ID: {dialog.id}, Chat Name: {dialog.name}')
+        
+        if show_topics and hasattr(dialog.entity, 'forum') and dialog.entity.forum:
+            try:
+                print('  Topics:')
+                result = await tg(GetForumTopicsRequest(
+                    channel=dialog.entity,
+                    offset_date=None,
+                    offset_id=0,
+                    offset_topic=0,
+                    limit=50
+                ))
+                for topic in result.topics:
+                    print(f'    Topic ID: {topic.id}, Title: {topic.title}')
+            except Exception as e:
+                print(f'    Could not fetch topics: {e}')
+    
     # Gather chat IDs
     chat_ids = [dialog.id for dialog in dialogs]
-    return chat_ids
+    return dialogs, chat_ids
 
-def check_for_src_dst_id()-> str:
+def check_for_src_dst_id() -> Tuple[int, int, Optional[int], Optional[int]]:
     '''
-    Confirm Source annd Destination IDs are inputed in environment variables
+    Confirm Source and Destination IDs are provided in environment variables
+    Returns: (source_id, destination_id, source_topic_id, destination_topic_id)
     '''
     load_dotenv(find_dotenv())
     source_id = getenv("SOURCE", None)
     destination_id = getenv("DESTINATION", None)
-    if (not source_id or not destination_id):
-        print()
-        print("Please enter SOURCE and DESTINATION in .env file")
+    source_topic_id = getenv("SOURCE_TOPIC_ID", None)
+    destination_topic_id = getenv("DESTINATION_TOPIC_ID", None)
+    
+    if not source_id or not destination_id:
+        print("\nError: Please enter SOURCE and DESTINATION in .env file")
         exit(1)
-        return None, None
-
-    return int(source_id), int(destination_id)
+    
+    return (
+        int(source_id), 
+        int(destination_id),
+        int(source_topic_id) if source_topic_id else None,
+        int(destination_topic_id) if destination_topic_id else None
+    )

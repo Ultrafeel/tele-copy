@@ -24,7 +24,8 @@ from os import getenv, makedirs
 import pickle
 from sys import exit
 from telethon.sessions.sqlite import PeerChannel, PeerChat
-from telethon.tl.types import Message, MessageReplyHeader
+from telethon.tl.types import Message, MessageReplyHeader, InputPeerChannel
+from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
 from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, filter_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
 
@@ -43,8 +44,8 @@ load_dotenv(find_dotenv())
 phone = getenv("PHONE", None)
 api_id = getenv("API_ID", None)
 api_hash = getenv("API_HASH", None)
-#Source and destination config check
-SOURCE_ID , DESTINATION_ID=check_for_src_dst_id()
+# Source and destination config check with optional topic support
+SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()
 
 
 
@@ -91,15 +92,38 @@ async def main():
         print(f'Retrieved Entities: \nSource-->{src_title} \n Destination --> {dst_title}')
         print()
 
+        print("\n=== Telegram Message Copier ===")
+        print(f"Source: {SOURCE_ID}" + (f" (Topic: {SOURCE_TOPIC_ID})" if SOURCE_TOPIC_ID else ""))
+        print(f"Destination: {DESTINATION_ID}" + (f" (Topic: {DESTINATION_TOPIC_ID})" if DESTINATION_TOPIC_ID else ""))
+        print("===========================\n")
+
+        # List available chats if needed
+        list_chats = input("List available chats? (y/N): ").lower() == 'y'
+        if list_chats:
+            show_topics = input("Show topics? (y/N): ").lower() == 'y'
+            await get_chat_ids(tg, show_topics=show_topics)
+            input("\nPress Enter to continue...")
+
         # Fetch messages from source and destination
-        print(f"Fetching messages from src_chat {src_title}...")
-        source_messages = await collect_messages(tg, src_chat_id)
+        print("\nFetching messages...")
+        source_messages = await collect_messages(tg, src_chat_id, SOURCE_TOPIC_ID)
         print(f"Got: {len(source_messages) if source_messages else 0} messages from source chat")
 
         print()
 
         if not source_messages:
             print("No messages found in source chat or error occurred while fetching messages.")
+            return
+
+        print("\nFirst few messages to be forwarded:")
+        for msg in source_messages[:min(3, len(source_messages))]:
+            text = getattr(msg, 'message', '[No text]')
+            print(f"- {msg.id}: {text[:100]}{'...' if len(text) > 100 else ''}")
+
+        # Confirm before proceeding
+        confirm = input(f"\nProceed with forwarding {len(source_messages)} messages? (y/N): ").lower() == 'y'
+        if not confirm:
+            print("Operation cancelled.")
             return
 
         print("Processing...")

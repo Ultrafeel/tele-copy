@@ -1,12 +1,14 @@
 from telethon.sync import TelegramClient
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
-from typing import List, Optional, Union
+from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
+from typing import List, Optional, Union, Tuple
 import re
 
 from .chat import check_for_src_dst_id
 
 
-SOURCE_ID , DESTINATION_ID=check_for_src_dst_id()
+# Get source and destination IDs with optional topic support
+SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()
 SRC_DST_LINKS = {}
 ALLOWED_MESSAGE_TYPES= [
     MessageReplyHeader,
@@ -14,10 +16,18 @@ ALLOWED_MESSAGE_TYPES= [
 ]
 
 
-async def forward_source_messages(tg: TelegramClient, messages_list: list[Message], drop_orig_author_ids: int | list[int] | None = None) -> bool:
+async def forward_source_messages(tg: TelegramClient, messages_list: list[Message], 
+                               drop_orig_author_ids: int | list[int] | None = None) -> bool:
     """
-    Forward messages from source to destination chat.
-    Returns True if all messages were processed successfully.
+    Forward messages from source to destination chat/topic.
+    
+    Args:
+        tg: Telegram client instance
+        messages_list: List of messages to forward
+        drop_orig_author_ids: User ID(s) to drop from forwarding
+        
+    Returns:
+        bool: True if all messages were processed successfully
     """
     for i, message in enumerate(reversed(messages_list)):  # Process in reverse chronological order
         # message = await tg.get_messages(SOURCE_ID, ids=message_id)
@@ -32,27 +42,43 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                 print()
             continue
         
-        fwds = [ message.forward, message.fwd_from, message.forwards]
-        drop_author: bool = False
+        # Handle forwarded messages and author dropping
+        fwds = [message.forward, message.fwd_from, message.forwards]
+        drop_author = False
+        
         if fwds.count(None) >= 1:
             if fwds.count(None) < 3:
-                print()
-                print(f" Interesting forward found {type(message)}")
+
                 print()
             else:
                 if message.from_id is not None and drop_orig_author_ids is not None:
-                    user_id = message.from_id.user_id
+                    user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else message.from_id
                     if (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
-                       (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
+                    (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
                         drop_author = True
 
         try:
-            forwarded_message = await tg.forward_messages(DESTINATION_ID, message, silent=True, drop_author=drop_author)
+            # Forward the message to the destination chat/topic
+            forward_kwargs = {
+                'entity': DESTINATION_ID,
+                'messages': message,
+                'silent': True,
+                'drop_author': drop_author
+            }
+            
+            # If destination topic is specified, add it to the forward
+            if DESTINATION_TOPIC_ID:
+                forward_kwargs['reply_to'] = DESTINATION_TOPIC_ID
+            
+            # Forward the message
+            forwarded_message = await tg.forward_messages(**forward_kwargs)
 
-            if message.pinned:
+            # Handle pinned messages
+            if hasattr(message, 'pinned') and message.pinned:
                 try:
                     smessage = await forwarded_message.pin(notify=False)
-                    await smessage.delete()  # Delete the service message about pinning
+                    if smessage:  # Delete the service message about pinning if any
+                        await smessage.delete()
                 except Exception as e:
                     print(f"Error pinning message {message.id}: {e}")
                     
@@ -182,24 +208,68 @@ async def filter_messages(messages: List[Message],
     
     return filtered
 
-async def collect_messages(tg:TelegramClient, chat_id: int):
+async def collect_messages(tg: TelegramClient, chat_id: int, topic_id: Optional[int] = None):
     '''
-    Get all messages in target chat.
-    Returns a list of message objects.
-    '''
-    try:
-        print(".", end="", flush=True)
-        messages = await tg.get_messages(chat_id, limit=1_000_000)
-        if not messages.total:
-            print("Chat is Empty!")
-            return []
-            
-        print(f'Retrieved {len(messages)} messages')
-        return messages
+    Get all messages in target chat or topic.
+    
+    Args:
+        tg: Telegram client instance
+        chat_id: ID of the chat or channel
+        topic_id: Optional ID of the topic/thread
         
-    except Exception as e:
-        print(f"Error occurred in collect_messages function --> {e} ")
-        return None
+    Returns:
+        List of message objects
+    '''
+    messages = []
+    offset_id = 0
+    limit = 100
+    total_messages = 0
+    total_count_limit = 0  # 0 means no limit
+
+    while True:
+        print(f"Collecting messages: {len(messages)}")
+        
+        if topic_id:
+            # For topics, use GetRepliesRequest
+            result = await tg(GetRepliesRequest(
+                peer=chat_id,
+                msg_id=topic_id,
+                offset_id=offset_id,
+                offset_date=None,
+                add_offset=0,
+                limit=limit,
+                max_id=0,
+                min_id=0,
+                hash=0
+            ))
+            if not hasattr(result, 'messages') or not result.messages:
+                break
+            messages.extend(result.messages)
+            if len(result.messages) < limit:
+                break
+            offset_id = messages[-1].id
+        else:
+            # For regular chats
+            history = await tg(GetHistoryRequest(
+                peer=chat_id,
+                offset_id=offset_id,
+                offset_date=None,
+                add_offset=0,
+                limit=limit,
+                max_id=0,
+                min_id=0,
+                hash=0
+            ))
+            if not history.messages:
+                break
+            messages.extend(history.messages)
+            offset_id = messages[-1].id
+            total_messages = history.count
+            
+        if total_count_limit > 0 and len(messages) >= total_count_limit:
+            break
+            
+    return messages
 
 
 #Copy function for all message types

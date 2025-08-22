@@ -61,11 +61,11 @@ async def main():
     dst_chat_id = DESTINATION_ID
 
     ## Keeping track of previous or already sent messages
-    # try:
-    #     with open("data/message_copy_dict.pickle", "rb") as f:
-    #         message_copy_dict = pickle.load(f)
-    # except OSError:
-    #     message_copy_dict = dict()
+    try:
+        with open("data/message_copy_dict.pickle", "rb") as f:
+            message_copy_dict = pickle.load(f)
+    except OSError:
+        message_copy_dict = dict()
 
     async with TelegramClient(phone, api_id, api_hash) as tg :
 
@@ -118,9 +118,10 @@ async def main():
 
         print("...done.")
         print(f"Source to Destination Message ID Links ----> {links}")
-        # makedirs("data",exist_ok=True)
-        # with open("data/message_copy_dict.pickle", "wb") as f:
-        #     pickle.dump(message_copy_dict, f)
+        message_copy_dict.update(links)
+        makedirs("data",exist_ok=True)
+        with open("data/message_copy_dict.pickle", "wb") as f:
+            pickle.dump(message_copy_dict, f)
 
 
 

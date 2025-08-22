@@ -136,6 +136,52 @@ async def handle_source_messages(tg: TelegramClient, messages_list: list[Message
     return src_dst_link
 
 
+async def filter_messages(messages: List[Message], 
+                         search_terms: Optional[List[str]] = None,
+                         use_regex: bool = False,
+                         case_sensitive: bool = False) -> List[Message]:
+    """
+    Filter messages based on search terms using different matching strategies.
+    
+    Args:
+        messages: List of messages to filter
+        search_terms: List of search terms (words or regex patterns)
+        use_regex: If True, treat search_terms as regex patterns
+        case_sensitive: If True, perform case-sensitive matching
+    
+    Returns:
+        List of filtered messages
+    """
+    if not search_terms or not messages:
+        return messages
+    
+    flags = 0 if case_sensitive else re.IGNORECASE
+    filtered = []
+    
+    for message in messages:
+        if not message or not message.message:
+            continue
+            
+        text = message.message
+        
+        if use_regex:
+            # Try each regex pattern
+            for pattern in search_terms:
+                try:
+                    if re.search(pattern, text, flags):
+                        filtered.append(message)
+                        break
+                except re.error:
+                    print(f"Invalid regex pattern: {pattern}")
+        else:
+            # Simple word matching
+            if not case_sensitive:
+                text = text.lower()
+            if any(term.lower() if not case_sensitive else term in text for term in search_terms):
+                filtered.append(message)
+    
+    return filtered
+
 async def collect_messages(tg:TelegramClient, chat_id: int):
     '''
     Get all messages in target chat.

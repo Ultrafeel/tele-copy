@@ -104,7 +104,9 @@ async def main():
 
         print("Processing...")
         if getenv("FORWARD_MESSAGES", None) == "true":
-            links = await forward_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
+            drop_author_ids_str = getenv("DROP_ORIG_AUTHOR_IDS")
+            drop_author_ids = [int(id_str) for id_str in drop_author_ids_str.split(",")] if drop_author_ids_str else None
+            links = await forward_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat, drop_orig_author_ids=drop_author_ids)
         else:
             links = await handle_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
 

@@ -11,7 +11,7 @@ ALLOWED_MESSAGE_TYPES= [
 ]
 
 
-async def forward_source_messages(tg: TelegramClient, messages_list: list[int], drop_author_ids: int | list[int] | None = None) -> None:
+async def forward_source_messages(tg: TelegramClient, messages_list: list[int], drop_orig_author_ids: int | list[int] | None = None) -> None:
     i: int = -1
     for message_id in reversed(messages_list): #the last message or first message when reversed prints out channel name!
         i+=1
@@ -35,10 +35,10 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[int], 
                 print(f" Interesting forward found {type(message)}")
                 print()
             else:
-                if message.from_id is not None and drop_author_ids is not None:
+                if message.from_id is not None and drop_orig_author_ids is not None:
                     user_id = message.from_id.user_id
-                    if (isinstance(drop_author_ids, int) and user_id == drop_author_ids) or \
-                       (isinstance(drop_author_ids, list) and user_id in drop_author_ids):
+                    if (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
+                       (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
                         drop_author = True
 
         forwarded_message = await tg.forward_messages(DESTINATION_ID, message, silent=True,drop_author=drop_author)

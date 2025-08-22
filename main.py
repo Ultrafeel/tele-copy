@@ -98,11 +98,6 @@ async def main():
 
         print()
 
-        # collector_for_all_message_ids_in_dst_chat_id
-        # print(f"Fetching messages from dst_chat_id {dst_title}...")
-        # dest_messages = await collect_messages(tg, dst_chat_id)
-        # print(f"Got: {len(dest_messages) if dest_messages else 0} messages from destination chat")
-
         if not source_messages:
             print("No messages found in source chat or error occurred while fetching messages.")
             return

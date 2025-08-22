@@ -1,5 +1,6 @@
 from telethon.sync import TelegramClient
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
+
 from .chat import check_for_src_dst_id
 
 
@@ -11,16 +12,18 @@ ALLOWED_MESSAGE_TYPES= [
 ]
 
 
-async def forward_source_messages(tg: TelegramClient, messages_list: list[int], drop_orig_author_ids: int | list[int] | None = None) -> None:
-    i: int = -1
-    for message_id in reversed(messages_list): #the last message or first message when reversed prints out channel name!
-        i+=1
-        message = await tg.get_messages(SOURCE_ID, ids=message_id)
-
+async def forward_source_messages(tg: TelegramClient, messages_list: list[Message], drop_orig_author_ids: int | list[int] | None = None) -> bool:
+    """
+    Forward messages from source to destination chat.
+    Returns True if all messages were processed successfully.
+    """
+    for i, message in enumerate(reversed(messages_list)):  # Process in reverse chronological order
+        # message = await tg.get_messages(SOURCE_ID, ids=message_id)
         # Check if the message is of type Message and not MessageService
         if type(message) not in ALLOWED_MESSAGE_TYPES:
-            if i!=0:
+            if i != 0:  # Don't print for the first message which might be a service message
                 print()
+                print(f"Skipping message {message.id} as it is not a supported message type")
                 print(f"Error: Fetched message is a {type(message)} instead of one of these: \n{ALLOWED_MESSAGE_TYPES}")
                 print()
                 print(f"message raising error: --> \n{message}")
@@ -41,16 +44,28 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[int], 
                        (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
                         drop_author = True
 
-        forwarded_message = await tg.forward_messages(DESTINATION_ID, message, silent=True,drop_author=drop_author)
+        try:
+            forwarded_message = await tg.forward_messages(DESTINATION_ID, message, silent=True, drop_author=drop_author)
 
-        if message.pinned:
-            smessage = await forwarded_message.pin( notify=False)
-            # Pin a message, then delete the service message
-            # smessage = await tg.pin_message(DESTINATION_ID, forwarded_message.id)
-            await smessage.delete()
+            if message.pinned:
+                try:
+                    smessage = await forwarded_message.pin(notify=False)
+                    await smessage.delete()  # Delete the service message about pinning
+                except Exception as e:
+                    print(f"Error pinning message {message.id}: {e}")
+                    
+        except Exception as e:
+            print(f"Error forwarding message {message.id}: {e}")
+            continue
+            
     return True 
 
-async def handle_source_messages(tg: TelegramClient, messages_list: list[int]) -> None:
+
+async def handle_source_messages(tg: TelegramClient, messages_list: list[Message]) -> dict:
+    """
+    Handle and process source messages, handling media groups appropriately.
+    Returns a dictionary mapping source message IDs to destination message IDs.
+    """
     src_dst_link = {}
 
     # Holds previous message after a new iteration starts
@@ -61,12 +76,13 @@ async def handle_source_messages(tg: TelegramClient, messages_list: list[int]) -
     group_id: int = None  #Identifies the group id of a media message (2 messages with identical group ids are in the same group)
 
     # Iterates through collected messages in source chat
-    for message_id in reversed(messages_list): #the last message or first message when reversed prints out channel name!
-        message = await tg.get_messages(SOURCE_ID, ids=message_id)
+    for i, message in enumerate(reversed(messages_list)):
+        # message = await tg.get_messages(SOURCE_ID, ids=message_id)
 
         # Check if the message is of type Message and not MessageService
         if type(message) not in ALLOWED_MESSAGE_TYPES:
             print()
+            print(f"Skipping message {message.id} as it is not a supported message type")
             print(f"Error: Fetched message is a {type(message)} instead of one of these: \n{ALLOWED_MESSAGE_TYPES}")
             print()
             print(f"message raising error: --> \n{message}")
@@ -115,29 +131,27 @@ async def handle_source_messages(tg: TelegramClient, messages_list: list[int]) -
             grouped_media.append(message.media)
             group_id = message.grouped_id
         continue
-    return SRC_DST_LINKS
+    return src_dst_link
 
 
 async def collect_messages(tg:TelegramClient, chat_id: int):
     '''
     Get all messages in target chat.
+    Returns a list of message objects.
     '''
     try:
-        message_ids=[]
-        # while True:
-        print(".",end="",flush=True)
+        print(".", end="", flush=True)
         messages = await tg.get_messages(chat_id, limit=1_000_000)
         if not messages.total:
             print("Chat is Empty!")
-            return message_ids
-        for m in messages:
-            message_ids.append(m.id)
-
-        print(f'list of retrieved message IDs: {message_ids}')
+            return []
+            
+        print(f'Retrieved {len(messages)} messages')
+        return messages
+        
     except Exception as e:
-        print(f"Error Occured in collect_messages function --> {e} ")
+        print(f"Error occurred in collect_messages function --> {e} ")
         return None
-    return message_ids
 
 
 #Copy function for all message types

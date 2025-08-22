@@ -91,24 +91,30 @@ async def main():
         print(f'Retrieved Entities: \nSource-->{src_title} \n Destination --> {dst_title}')
         print()
 
-        #Fetch ids from source and Destination
+        # Fetch messages from source and destination
         print(f"Fetching messages from src_chat {src_title}...")
-        collector_for_all_message_ids_in_src_chat :list[int] = await collect_messages(tg, src_chat_id)
-        print(f"Got: {len(collector_for_all_message_ids_in_src_chat)} messages from source chat")
+        source_messages = await collect_messages(tg, src_chat_id)
+        print(f"Got: {len(source_messages) if source_messages else 0} messages from source chat")
 
         print()
 
-        print(f"Fetching messages from dst_chat_id {dst_title}...")
-        collector_for_all_message_ids_in_dst_chat_id =await collect_messages(tg, dst_chat_id)
-        print(f"Got: {len(collector_for_all_message_ids_in_dst_chat_id)} messages from destination chat")
+        # collector_for_all_message_ids_in_dst_chat_id
+        # print(f"Fetching messages from dst_chat_id {dst_title}...")
+        # dest_messages = await collect_messages(tg, dst_chat_id)
+        # print(f"Got: {len(dest_messages) if dest_messages else 0} messages from destination chat")
+
+        if not source_messages:
+            print("No messages found in source chat or error occurred while fetching messages.")
+            return
 
         print("Processing...")
         if getenv("FORWARD_MESSAGES", None) == "true":
             drop_author_ids_str = getenv("DROP_ORIG_AUTHOR_IDS")
             drop_author_ids = [int(id_str) for id_str in drop_author_ids_str.split(",")] if drop_author_ids_str else None
-            links = await forward_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat, drop_orig_author_ids=drop_author_ids)
+            success = await forward_source_messages(tg, messages_list=source_messages, drop_orig_author_ids=drop_author_ids)
+            links = "Messages forwarded successfully" if success else "Error occurred while forwarding messages"
         else:
-            links = await handle_source_messages(tg, messages_list=collector_for_all_message_ids_in_src_chat)
+            links = await handle_source_messages(tg, messages_list=source_messages)
 
         print("...done.")
         print(f"Source to Destination Message ID Links ----> {links}")

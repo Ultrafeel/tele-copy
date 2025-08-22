@@ -25,7 +25,7 @@ import pickle
 from sys import exit
 from telethon.sessions.sqlite import PeerChannel, PeerChat
 from telethon.tl.types import Message, MessageReplyHeader
-from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages
+from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, filter_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
 
 

@@ -1,5 +1,7 @@
 from telethon.sync import TelegramClient
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
+from typing import List, Optional, Union
+import re
 
 from .chat import check_for_src_dst_id
 

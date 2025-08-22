@@ -72,7 +72,7 @@ async def main():
         #Start Client
         await tg.start(phone)
         #Get chats
-        chat_ids = await get_chat_ids(tg)
+        # chat_ids = await get_chat_ids(tg)
 
 
 

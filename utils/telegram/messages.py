@@ -51,9 +51,9 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
 
                 print()
             else:
-                if message.from_id is not None and drop_orig_author_ids is not None:
-                    user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else message.from_id
-                    if (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
+                if drop_orig_author_ids is not None:
+                    user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else message._chat_peer.channel_id if hasattr(message._chat_peer, 'channel_id') else None
+                    if user_id is not None and (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
                     (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
                         drop_author = True
 
@@ -61,7 +61,7 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
             # Prepare common forward parameters
             if DESTINATION_TOPIC_ID:
                 # Use ForwardMessagesRequest for topic forwarding
-                await tg(ForwardMessagesRequest(
+                result = await tg(ForwardMessagesRequest(
                     from_peer=SOURCE_ID,
                     id=[message.id],
                     to_peer=DESTINATION_ID,
@@ -71,7 +71,19 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                     drop_media_captions=False,
                     noforwards=False
                 ))
-                forwarded_message = await tg.get_messages(DESTINATION_ID, ids=message.id)
+                
+                # Get the forwarded message details from the result
+                if result and hasattr(result, 'updates') and result.updates:
+                    for update in result.updates:
+                        if hasattr(update, 'id'):
+                            # Get the forwarded message using the update ID
+                            forwarded_message = await tg.get_messages(
+                                DESTINATION_ID,
+                                ids=update.id,
+                                reply_to=DESTINATION_TOPIC_ID
+                            )
+                            if forwarded_message:
+                                break
             else:
                 # Regular forwarding for non-topic chats
                 forwarded_message = await tg.forward_messages(

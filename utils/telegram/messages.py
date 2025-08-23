@@ -46,16 +46,37 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
         fwds = [message.forward, message.fwd_from, message.forwards]
         drop_author = False
         
-        if fwds.count(None) >= 1 and drop_orig_author_ids is not None:
+        if drop_orig_author_ids is not None:
             if fwds.count(None) < 3 and fwds[1] is None:
-
                 print()
             else:
-                user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else fwds[1].from_id.user_id if fwds[1] is not None and hasattr(fwds[1].from_id, 'user_id') else message._chat_peer.channel_id if hasattr(message._chat_peer, 'channel_id') else None
-                if user_id is not None and (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
-                (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
-                    drop_author = True
-
+                if  fwds[1] is not None and fwds.count(None) != 2 :
+                    print(f" interesting {i}")
+                # Get user ID from the most reliable source first
+                user_id = None
+                
+                # Try to get user_id from message.from_id first
+                if hasattr(getattr(message, 'from_id', None), 'user_id') and fwds.count(None) == 3 :
+                    user_id = message.from_id.user_id
+                # Then try to get from fwd_from (forward info)
+                elif fwds[1] is not None and fwds[0] is  None:
+                    if hasattr(getattr(fwds[1], 'from_id', None), 'user_id'):
+                        user_id = fwds[1].from_id.user_id
+                    elif  hasattr(getattr(fwds[1], 'from_id', None), 'channel_id'):
+                        user_id = fwds[1].from_id.channel_id
+                    else:
+                        user_id = None
+                # Finally try to get from chat peer if available
+                elif hasattr(getattr(message, '_chat_peer', None), 'channel_id') and fwds.count(None) == 3 :
+                    user_id = message._chat_peer.channel_id
+            
+                # Check if user_id matches any of the drop_orig_author_ids
+                if user_id is not None:
+                    if isinstance(drop_orig_author_ids, int):
+                        drop_author = (user_id == drop_orig_author_ids)
+                    else:  # It's a list
+                        drop_author = (user_id in drop_orig_author_ids)
+        
         try:
             # Prepare common forward parameters
             if DESTINATION_TOPIC_ID:
@@ -98,9 +119,15 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                     smessage = await forwarded_message.pin(notify=False)
                     if smessage:  # Delete the service message about pinning if any
                         await smessage.delete()
+                except errors.FloodWaitError as e:
+                    print(f"Error pinning message {message.id}: {e}")
+                    wait_time = e.seconds  # This is the "442" in your error
+                    # print(f"Rate limit hit. Waiting {wait_time} seconds...")
+                    # await asyncio.sleep(wait_time)  
+                    print(f"Rate limit hit. Waiting {wait_time} seconds...")
                 except Exception as e:
                     print(f"Error pinning message {message.id}: {e}")
-                    
+
         except Exception as e:
             print(f"Error forwarding message {message.id}: {e}")
             continue

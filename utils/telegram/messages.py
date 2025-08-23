@@ -46,16 +46,15 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
         fwds = [message.forward, message.fwd_from, message.forwards]
         drop_author = False
         
-        if fwds.count(None) >= 1:
-            if fwds.count(None) < 3:
+        if fwds.count(None) >= 1 and drop_orig_author_ids is not None:
+            if fwds.count(None) < 3 and fwds[1] is None:
 
                 print()
             else:
-                if drop_orig_author_ids is not None:
-                    user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else message._chat_peer.channel_id if hasattr(message._chat_peer, 'channel_id') else None
-                    if user_id is not None and (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
-                    (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
-                        drop_author = True
+                user_id = message.from_id.user_id if hasattr(message.from_id, 'user_id') else fwds[1].from_id.user_id if fwds[1] is not None and hasattr(fwds[1].from_id, 'user_id') else message._chat_peer.channel_id if hasattr(message._chat_peer, 'channel_id') else None
+                if user_id is not None and (isinstance(drop_orig_author_ids, int) and user_id == drop_orig_author_ids) or \
+                (isinstance(drop_orig_author_ids, list) and user_id in drop_orig_author_ids):
+                    drop_author = True
 
         try:
             # Prepare common forward parameters

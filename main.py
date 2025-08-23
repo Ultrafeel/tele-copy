@@ -98,7 +98,7 @@ async def main():
         print("===========================\n")
 
         # List available chats if needed
-        list_chats = input("List available chats? (y/N): ").lower() == 'y'
+        list_chats = False #input("List available chats? (y/N): ").lower() == 'y'
         if list_chats:
             show_topics = input("Show topics? (y/N): ").lower() == 'y'
             await get_chat_ids(tg, show_topics=show_topics)

@@ -1,6 +1,6 @@
 from telethon.sync import TelegramClient
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
-from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
+from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest, ForwardMessagesRequest
 from typing import List, Optional, Union, Tuple
 import re
 
@@ -58,20 +58,28 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                         drop_author = True
 
         try:
-            # Forward the message to the destination chat/topic
-            forward_kwargs = {
-                'entity': DESTINATION_ID,
-                'messages': message,
-                'silent': True,
-                'drop_author': drop_author
-            }
-            
-            # If destination topic is specified, add it to the forward
+            # Prepare common forward parameters
             if DESTINATION_TOPIC_ID:
-                forward_kwargs['reply_to'] = DESTINATION_TOPIC_ID
-            
-            # Forward the message
-            forwarded_message = await tg.forward_messages(**forward_kwargs)
+                # Use ForwardMessagesRequest for topic forwarding
+                await tg(ForwardMessagesRequest(
+                    from_peer=SOURCE_ID,
+                    id=[message.id],
+                    to_peer=DESTINATION_ID,
+                    top_msg_id=DESTINATION_TOPIC_ID,
+                    silent=True,
+                    drop_author=drop_author,
+                    drop_media_captions=False,
+                    noforwards=False
+                ))
+                forwarded_message = await tg.get_messages(DESTINATION_ID, ids=message.id)
+            else:
+                # Regular forwarding for non-topic chats
+                forwarded_message = await tg.forward_messages(
+                    entity=DESTINATION_ID,
+                    messages=message,
+                    silent=True,
+                    drop_author=drop_author
+                )
 
             # Handle pinned messages
             if hasattr(message, 'pinned') and message.pinned:

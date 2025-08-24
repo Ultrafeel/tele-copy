@@ -1,4 +1,5 @@
 from telethon.sync import TelegramClient
+from telethon import errors
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest, ForwardMessagesRequest
 from typing import List, Optional, Union, Tuple, Dict, Any
@@ -31,7 +32,6 @@ class MessageIdentifier:
         )
 
 from .chat import check_for_src_dst_id
-import errors
 
 # Get source and destination IDs with optional topic support
 SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()
@@ -376,7 +376,7 @@ async def send_copy_message(tg: TelegramClient, chat_recipient: int, message_obj
     if isinstance(message_obj.media, MessageMediaWebPage):
         message_obj.media = None
         link_preview = True
-
+    sent_message_obj = None
     try:
         sent_message_obj = await tg.send_message(
             chat_recipient,
@@ -395,6 +395,7 @@ async def send_copy_message(tg: TelegramClient, chat_recipient: int, message_obj
         print(f"Error found while Sending message ----> {e}")
 
     # append message ID link from old message to new
-    SRC_DST_LINKS[f"{message_obj.id}"] = sent_message_obj.id
+    if sent_message_obj is not None:
+        SRC_DST_LINKS[f"{message_obj.id}"] = sent_message_obj.id
     print(f"Message of ID ->{message_obj.id} sent successfully!")
     return sent_message_obj

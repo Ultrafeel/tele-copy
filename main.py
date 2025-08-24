@@ -67,7 +67,11 @@ async def main():
             message_copy_dict = pickle.load(f)
     except OSError:
         message_copy_dict = dict()
-
+    try:
+        with open("data/failed_pin_ids.pickle", "rb") as f:
+            failed_pin_ids = pickle.load(f)
+    except OSError:
+        failed_pin_ids = []
     async with TelegramClient(phone, api_id, api_hash) as tg :
 
         #Start Client
@@ -153,10 +157,10 @@ async def main():
 
         print("...done.")
         print(f"Source to Destination Message ID Links ----> {links}")
-        message_copy_dict.update(links)
-        makedirs("data",exist_ok=True)
-        with open("data/message_copy_dict.pickle", "wb") as f:
-            pickle.dump(message_copy_dict, f)
+        # message_copy_dict.update(links)
+        # makedirs("data",exist_ok=True)
+        # with open("data/message_copy_dict.pickle", "wb") as f:
+        #     pickle.dump(message_copy_dict, f)
 
 
 

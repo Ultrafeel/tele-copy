@@ -58,16 +58,17 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
             - failed_pin_ids: list of message IDs that failed to pin
     """
     failed_pin_ids = []
-    for i, message in enumerate(reversed(messages_list)):  # Process in reverse chronological order
-        # message = await tg.get_messages(SOURCE_ID, ids=message_id)
+    # Reverse the list once before iteration
+    reversed_messages = list(reversed(messages_list))
+    for i in range(len(reversed_messages)):
+        message = reversed_messages[i]
         # Check if the message is of type Message and not MessageService
         if type(message) not in ALLOWED_MESSAGE_TYPES:
             if i != 0:  # Don't print for the first message which might be a service message
                 print()
-                print(f"Skipping message {message.id} as it is not a supported message type")
-                print(f"Error: Fetched message is a {type(message)} instead of one of these: \n{ALLOWED_MESSAGE_TYPES}")
-                print()
-                print(f"message raising error: --> \n{message}")
+                print(f"ok. Skipping message {message.id} as it is not a supported message type")
+                print(f"ok. Fetched message is a {type(message)} instead ")
+                # print(f"ok. message : --> \n{message}")
                 print()
             continue
         

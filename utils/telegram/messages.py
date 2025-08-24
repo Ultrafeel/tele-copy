@@ -3,9 +3,35 @@ from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument,
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest, ForwardMessagesRequest
 from typing import List, Optional, Union, Tuple, Dict, Any
 import re
+from dataclasses import dataclass
+
+
+@dataclass
+class MessageIdentifier:
+    """Class to store detailed message identifier including chat and topic info."""
+    message_id: int
+    chat_id: int
+    topic_id: Optional[int] = None
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for serialization."""
+        return {
+            'message_id': self.message_id,
+            'chat_id': self.chat_id,
+            'topic_id': self.topic_id
+        }
+    
+    @classmethod
+    def from_message(cls, message) -> 'MessageIdentifier':
+        """Create MessageIdentifier from a message object."""
+        return cls(
+            message_id=message.id,
+            chat_id=message.chat_id,
+            topic_id=getattr(message, 'reply_to', None) and message.reply_to.reply_to_top_id
+        )
 
 from .chat import check_for_src_dst_id
-
+import errors
 
 # Get source and destination IDs with optional topic support
 SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()

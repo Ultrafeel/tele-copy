@@ -67,19 +67,74 @@ async def main():
             message_copy_dict = pickle.load(f)
     except OSError:
         message_copy_dict = dict()
+    # Load previously failed pin attempts
     try:
         with open("data/failed_pin_ids.pickle", "rb") as f:
             failed_pin_ids = pickle.load(f)
     except OSError:
         failed_pin_ids = []
-    async with TelegramClient(phone, api_id, api_hash) as tg :
 
-        #Start Client
+    async with TelegramClient(phone, api_id, api_hash) as tg:
+        # Start Client
         await tg.start(phone)
-        #Get chats
+            
+        # Process any previously failed pin attempts
+        if failed_pin_ids:
+            print(f"Found {len(failed_pin_ids)} previously failed pin attempts. Retrying...")
+            
+            async def retry_pin_message(msg_info, max_retries=3):
+                retry_count = 0
+                base_delay = 5  # Start with 5 seconds delay
+                
+                while retry_count < max_retries:
+                    try:
+                        # Get the message by ID
+                        msg = await tg.get_messages(
+                            entity=msg_info['chat_id'],
+                            ids=msg_info['message_id']
+                        )
+                        
+                        if not msg:
+                            print(f"Message {msg_info['message_id']} not found in chat {msg_info['chat_id']}")
+                            return False
+                            
+                        # Try to pin the message
+                        await msg.pin(notify=False)
+                        print(f"Successfully pinned message {msg_info['message_id']} in chat {msg_info['chat_id']}")
+                        return True
+                        
+                    except errors.FloodWaitError as e:
+                        wait_time = e.seconds + 5  # Add some buffer time
+                        print(f"Rate limited. Waiting {wait_time} seconds before retry {retry_count + 1}/{max_retries}...")
+                        await asyncio.sleep(wait_time)
+                        
+                    except Exception as e:
+                        print(f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}")
+                        await asyncio.sleep(base_delay * (2 ** retry_count))  # Exponential backoff
+                        
+                    retry_count += 1
+                
+                print(f"Failed to pin message {msg_info['message_id']} after {max_retries} attempts")
+                return False
+            
+            # Process all failed pins
+            successful_pins = []
+            for msg_info in failed_pin_ids[:]:  # Create a copy for safe iteration
+                success = await retry_pin_message(msg_info)
+                if success:
+                    successful_pins.append(msg_info)
+            
+            # Remove successfully pinned messages from the failed list
+            if successful_pins:
+                failed_pin_ids = [m for m in failed_pin_ids if m not in successful_pins]
+                print(f"Successfully pinned {len(successful_pins)} messages")
+                # Save the updated list of failed pins
+                makedirs("data", exist_ok=True)
+                with open("data/failed_pin_ids.pickle", "wb") as f:
+                    pickle.dump(failed_pin_ids, f)
+
+        # Get chats
         # chat_ids = await get_chat_ids(tg)
-
-
 
         try:
             #Get Source and Destination Chat entity

@@ -60,8 +60,11 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
     failed_pin_ids = []
     # Reverse the list once before iteration
     reversed_messages = list(reversed(messages_list))
-    for i in range(len(reversed_messages)):
+    i = 0
+    ii = 0
+    while i < len(reversed_messages):
         message = reversed_messages[i]
+        ii = i; i += 1  
         # Check if the message is of type Message and not MessageService
         if type(message) not in ALLOWED_MESSAGE_TYPES:
             if i != 0:  # Don't print for the first message which might be a service message

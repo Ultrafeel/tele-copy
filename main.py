@@ -132,6 +132,7 @@ async def main():
             drop_author_ids = [int(id_str) for id_str in drop_author_ids_str.split(",")] if drop_author_ids_str else None
             success, failed_pin_ids = await forward_source_messages(tg, messages_list=source_messages, drop_orig_author_ids=drop_author_ids)
             links = "Messages processed successfully" if success else "Some messages were not processed"
+            links = [ 1, links]
             if failed_pin_ids:
                 print(f"Warning: Failed to pin {len(failed_pin_ids)} messages. Saving detailed message info to 'data/failed_pin_ids.pickle'")
                 print("Failed message details:")

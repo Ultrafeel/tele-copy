@@ -62,9 +62,9 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
     reversed_messages = list(reversed(messages_list))
     i = 0
     ii = 0
-    while i < len(reversed_messages):
-        message = reversed_messages[i]
-        ii = i; i += 1  
+    while ii < len(reversed_messages):
+        message = reversed_messages[ii]
+        i = ii; ii += 1  
         # Check if the message is of type Message and not MessageService
         if type(message) not in ALLOWED_MESSAGE_TYPES:
             if i != 0:  # Don't print for the first message which might be a service message
@@ -102,7 +102,9 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                 # Finally try to get from chat peer if available
                 elif hasattr(getattr(message, '_chat_peer', None), 'channel_id') and fwds.count(None) == 3 :
                     user_id = message._chat_peer.channel_id
-            
+                else:
+                    user_id = None
+
                 # Check if user_id matches any of the drop_orig_author_ids
                 if user_id is not None:
                     if isinstance(drop_orig_author_ids, int):

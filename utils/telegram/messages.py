@@ -1,7 +1,7 @@
 from telethon.sync import TelegramClient
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest, ForwardMessagesRequest
-from typing import List, Optional, Union, Tuple
+from typing import List, Optional, Union, Tuple, Dict, Any
 import re
 
 from .chat import check_for_src_dst_id
@@ -17,7 +17,7 @@ ALLOWED_MESSAGE_TYPES= [
 
 
 async def forward_source_messages(tg: TelegramClient, messages_list: list[Message], 
-                               drop_orig_author_ids: int | list[int] | None = None) -> bool:
+                               drop_orig_author_ids: int | list[int] | None = None) -> tuple[bool, list[int]]:
     """
     Forward messages from source to destination chat/topic.
     
@@ -27,8 +27,11 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
         drop_orig_author_ids: User ID(s) to drop from forwarding
         
     Returns:
-        bool: True if all messages were processed successfully
+        tuple: (success_status, failed_pin_ids) where:
+            - success_status: bool indicating if all messages were processed successfully
+            - failed_pin_ids: list of message IDs that failed to pin
     """
+    failed_pin_ids = []
     for i, message in enumerate(reversed(messages_list)):  # Process in reverse chronological order
         # message = await tg.get_messages(SOURCE_ID, ids=message_id)
         # Check if the message is of type Message and not MessageService
@@ -121,18 +124,18 @@ async def forward_source_messages(tg: TelegramClient, messages_list: list[Messag
                         await smessage.delete()
                 except errors.FloodWaitError as e:
                     print(f"Error pinning message {message.id}: {e}")
-                    wait_time = e.seconds  # This is the "442" in your error
-                    # print(f"Rate limit hit. Waiting {wait_time} seconds...")
-                    # await asyncio.sleep(wait_time)  
+                    wait_time = e.seconds
                     print(f"Rate limit hit. Waiting {wait_time} seconds...")
+                    failed_pin_ids.append(MessageIdentifier.from_message(message).to_dict())
                 except Exception as e:
                     print(f"Error pinning message {message.id}: {e}")
+                    failed_pin_ids.append(MessageIdentifier.from_message(message).to_dict())
 
         except Exception as e:
             print(f"Error forwarding message {message.id}: {e}")
             continue
             
-    return True 
+    return len(failed_pin_ids) == 0, failed_pin_ids 
 
 
 async def handle_source_messages(tg: TelegramClient, messages_list: list[Message]) -> dict:

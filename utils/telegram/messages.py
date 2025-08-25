@@ -34,6 +34,19 @@ class MessageIdentifier:
 
 from .chat import check_for_src_dst_id
 
+def get_wait_and_resume_time(wait_seconds: int) -> tuple[int, str]:
+    """Calculate wait time and formatted resume time.
+    
+    Args:
+        wait_seconds: Number of seconds to wait
+        
+    Returns:
+        tuple: (wait_seconds, formatted_resume_time)
+    """
+    resume_time = (datetime.now() + timedelta(seconds=wait_seconds)).strftime('%Y-%m-%d %H:%M:%S')
+    return wait_seconds, resume_time
+
+
 async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
     retry_count = 0
     base_delay = 5  # Start with 5 seconds delay
@@ -61,15 +74,14 @@ async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
             return True
             
         except errors.FloodWaitError as e:
-            wait_time = e.seconds + 5  # Add some buffer time
-            resume_time = (datetime.now() + timedelta(seconds=wait_time)).strftime('%Y-%m-%d %H:%M:%S')
+            wait_time, resume_time = get_wait_and_resume_time(e.seconds + 5)  # Add some buffer time
             print(f"Rate limited. Waiting {wait_time} seconds before retry {retry_count + 1}/{max_retries}...")
             print(f"Retry will resume at: {resume_time}")
             await asyncio.sleep(wait_time)
             
         except Exception as e:
             wait_time = base_delay * (2 ** retry_count)
-            resume_time = (datetime.now() + timedelta(seconds=wait_time)).strftime('%Y-%m-%d %H:%M:%S')
+            _, resume_time = get_wait_and_resume_time(wait_time)
             print(f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}")
             print(f"Retry will resume at: {resume_time}")
             await asyncio.sleep(wait_time)  # Exponential backoff

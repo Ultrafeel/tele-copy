@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from telethon.sync import TelegramClient
 from telethon import errors
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
@@ -61,12 +62,17 @@ async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
             
         except errors.FloodWaitError as e:
             wait_time = e.seconds + 5  # Add some buffer time
+            resume_time = (datetime.now() + timedelta(seconds=wait_time)).strftime('%Y-%m-%d %H:%M:%S')
             print(f"Rate limited. Waiting {wait_time} seconds before retry {retry_count + 1}/{max_retries}...")
+            print(f"Retry will resume at: {resume_time}")
             await asyncio.sleep(wait_time)
             
         except Exception as e:
+            wait_time = base_delay * (2 ** retry_count)
+            resume_time = (datetime.now() + timedelta(seconds=wait_time)).strftime('%Y-%m-%d %H:%M:%S')
             print(f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}")
-            await asyncio.sleep(base_delay * (2 ** retry_count))  # Exponential backoff
+            print(f"Retry will resume at: {resume_time}")
+            await asyncio.sleep(wait_time)  # Exponential backoff
             
         retry_count += 1
     

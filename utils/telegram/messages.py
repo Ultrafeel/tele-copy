@@ -34,17 +34,25 @@ class MessageIdentifier:
 
 from .chat import check_for_src_dst_id
 
-def get_wait_and_resume_time(wait_seconds: int) -> tuple[int, str]:
-    """Calculate wait time and formatted resume time.
+async def wait_with_feedback(wait_seconds: int, context: str = "") -> None:
+    """Wait for specified seconds while providing feedback to the user.
     
     Args:
         wait_seconds: Number of seconds to wait
-        
-    Returns:
-        tuple: (wait_seconds, formatted_resume_time)
+        context: Optional context message about why we're waiting
     """
+    if wait_seconds <= 0:
+        return
+        
     resume_time = (datetime.now() + timedelta(seconds=wait_seconds)).strftime('%Y-%m-%d %H:%M:%S')
-    return wait_seconds, resume_time
+    
+    if context:
+        print(f"{context} Waiting for {wait_seconds} seconds...")
+    else:
+        print(f"Waiting for {wait_seconds} seconds...")
+        
+    print(f"Operation will resume at: {resume_time}")
+    await asyncio.sleep(wait_seconds)
 
 
 async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
@@ -74,17 +82,14 @@ async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
             return True
             
         except errors.FloodWaitError as e:
-            wait_time, resume_time = get_wait_and_resume_time(e.seconds + 5)  # Add some buffer time
-            print(f"Rate limited. Waiting {wait_time} seconds before retry {retry_count + 1}/{max_retries}...")
-            print(f"Retry will resume at: {resume_time}")
-            await asyncio.sleep(wait_time)
+            wait_time = e.seconds + 5  # Add some buffer time
+            context = f"Rate limited. Retry {retry_count + 1}/{max_retries} in {wait_time} seconds"
+            await wait_with_feedback(wait_time, context)
             
         except Exception as e:
             wait_time = base_delay * (2 ** retry_count)
-            _, resume_time = get_wait_and_resume_time(wait_time)
-            print(f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}")
-            print(f"Retry will resume at: {resume_time}")
-            await asyncio.sleep(wait_time)  # Exponential backoff
+            context = f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}"
+            await wait_with_feedback(wait_time, context)
             
         retry_count += 1
     

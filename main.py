@@ -26,7 +26,7 @@ from sys import exit
 from telethon.sessions.sqlite import PeerChannel, PeerChat
 from telethon.tl.types import Message, MessageReplyHeader, InputPeerChannel
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
-from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, filter_messages
+from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, retry_pin_message, filter_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
 from telethon import errors
 
@@ -55,45 +55,6 @@ SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src
 
 # Functions #
 #--------------------------------------------------------------------------
-async def retry_pin_message(tg: TelegramClient, msg_info, max_retries=3):
-    retry_count = 0
-    base_delay = 5  # Start with 5 seconds delay
-    
-    while retry_count < max_retries:
-        try:
-            # Get the message by ID
-            msg = await tg.get_messages(
-                entity=msg_info['chat_id'],
-                ids=msg_info['message_id']
-            )
-            
-            if not msg:
-                print(f"Message {msg_info['message_id']} not found in chat {msg_info['chat_id']}")
-                return False
-                
-            # Try to pin the message
-            smessage = await msg.pin(notify=False)
-            if smessage:  # Delete the service message about pinning if any
-                try:
-                   await smessage.delete()
-                except:
-                    pass
-            print(f"Successfully pinned message {msg_info['message_id']} in chat {msg_info['chat_id']}")
-            return True
-            
-        except errors.FloodWaitError as e:
-            wait_time = e.seconds + 5  # Add some buffer time
-            print(f"Rate limited. Waiting {wait_time} seconds before retry {retry_count + 1}/{max_retries}...")
-            await asyncio.sleep(wait_time)
-            
-        except Exception as e:
-            print(f"Error pinning message {msg_info['message_id']} (attempt {retry_count + 1}/{max_retries}): {e}")
-            await asyncio.sleep(base_delay * (2 ** retry_count))  # Exponential backoff
-            
-        retry_count += 1
-    
-    print(f"Failed to pin message {msg_info['message_id']} after {max_retries} attempts")
-    return False
 
 #Main function
 async def main():

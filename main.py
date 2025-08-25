@@ -195,11 +195,12 @@ async def main():
         if getenv("FORWARD_MESSAGES", None) == "true":
             drop_author_ids_str = getenv("DROP_ORIG_AUTHOR_IDS")
             drop_author_ids = [int(id_str) for id_str in drop_author_ids_str.split(",")] if drop_author_ids_str else None
-            success, failed_pin_ids = await forward_source_messages(tg, messages_list=source_messages, drop_orig_author_ids=drop_author_ids)
+            
+            success, failed_pin_ids2 = await forward_source_messages(tg, messages_list=source_messages, drop_orig_author_ids=drop_author_ids)
             links = "Messages processed successfully" if success else "Some messages were not processed"
             links = [ 1, links]
-            if failed_pin_ids:
-                print(f"Warning: Failed to pin {len(failed_pin_ids)} messages. Saving detailed message info to 'data/failed_pin_ids.pickle'")
+            if failed_pin_ids2:
+                print(f"Warning: Failed to pin {len(failed_pin_ids2)} messages. Saving detailed message info to 'data/failed_pin_ids.pickle'")
                 print("Failed message details:")
                 for msg_info in failed_pin_ids:
                     chat_id = msg_info['chat_id']
@@ -210,6 +211,7 @@ async def main():
                     else:
                         print(f"  - Message {msg_id} in chat {chat_id}")
                 
+                failed_pin_ids.extend(failed_pin_ids2)
                 makedirs("data", exist_ok=True)
                 with open("data/failed_pin_ids.pickle", "wb") as f:
                     pickle.dump(failed_pin_ids, f)

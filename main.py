@@ -141,9 +141,11 @@ async def main():
             print("No messages found in source chat or error occurred while fetching messages.")
             return
 
-        print("\nFirst few messages to be forwarded:")
-        for msg in source_messages[:min(3, len(source_messages))]:
+        print("First few messages to be forwarded (oldest first):")
+        for msg in reversed(source_messages[-min(3, len(source_messages)):]):
             text = getattr(msg, 'message', '[No text]')
+            if text is None:
+                text = f"[No text] {type(msg)}"
             print(f"- {msg.id}: {text[:100]}{'...' if len(text) > 100 else ''}")
 
         # Confirm before proceeding

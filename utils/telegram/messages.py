@@ -4,6 +4,7 @@ from telethon import errors
 from telethon.tl.types import Message, MessageReplyHeader, MessageMediaDocument, MessageMediaWebPage
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest, ForwardMessagesRequest
 from typing import List, Optional, Union, Tuple, Dict, Any
+import asyncio
 import re
 from dataclasses import dataclass
 

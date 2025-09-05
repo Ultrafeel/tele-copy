@@ -148,10 +148,15 @@ def get_reply_message(msg: Dict) -> Optional[str]:
     return str(msg.get('reply_message').get('conversation_message_id', ''))
 
 
-async def collect_vk_messages(vk_api, chat_id: str, count: int = 200) -> List[Dict]:
+async def collect_vk_messages(vk_api, chat_id: str, count: int = None) -> List[Dict]:
     """
     Collect messages from VK conversation.
     This is the high-priority bulk message copying feature.
+    
+    Args:
+        vk_api: VK API instance
+        chat_id: VK chat/conversation ID
+        count: Maximum number of messages to collect (None = all messages)
     """
     try:
         # Convert chat_id to appropriate format for VK API
@@ -164,41 +169,68 @@ async def collect_vk_messages(vk_api, chat_id: str, count: int = 200) -> List[Di
         
         print(f"Collecting messages from VK chat: {chat_id}")
         
-        # Get conversation history
-        messages = vk_api.messages.getHistory(
-            peer_id=peer_id,
-            count=count,
-            rev=1  # Get messages in chronological order (oldest first)
-        )
+        all_processed_messages = []
+        offset = 0
+        batch_size = 200  # VK API limitation
         
-        if not messages or 'items' not in messages:
-            print("No messages found in VK conversation")
-            return []
-        
-        processed_messages = []
-        
-        for msg in messages['items']:
-            # Skip service messages
-            if msg.get('action'):
-                continue
+        while True:
+            print(f"Fetching messages batch: offset={offset}, count={batch_size}")
             
-            # Process message
-            processed_msg = {
-                'id': msg.get('id'),
-                'conversation_message_id': msg.get('conversation_message_id'),
-                'from_id': msg.get('from_id'),
-                'text': msg.get('text', ''),
-                'date': msg.get('date'),
-                'attachments': get_attachments(vk_api, msg),
-                'fwd_messages': get_fwd_messages(vk_api, msg),
-                'reply_message': get_reply_message(msg),
-                'user_name': get_user_name(vk_api, msg)
-            }
+            # Get conversation history batch
+            messages = vk_api.messages.getHistory(
+                peer_id=peer_id,
+                count=batch_size,
+                offset=offset,
+                rev=1  # Get messages in chronological order (oldest first)
+            )
             
-            processed_messages.append(processed_msg)
+            if not messages or 'items' not in messages or not messages['items']:
+                print("No more messages found")
+                break
+            
+            batch_processed = []
+            
+            for msg in messages['items']:
+                # Skip service messages
+                if msg.get('action'):
+                    continue
+                
+                # Process message
+                processed_msg = {
+                    'id': msg.get('id'),
+                    'conversation_message_id': msg.get('conversation_message_id'),
+                    'from_id': msg.get('from_id'),
+                    'text': msg.get('text', ''),
+                    'date': msg.get('date'),
+                    'attachments': get_attachments(vk_api, msg),
+                    'fwd_messages': get_fwd_messages(vk_api, msg),
+                    'reply_message': get_reply_message(msg),
+                    'user_name': get_user_name(vk_api, msg)
+                }
+                
+                batch_processed.append(processed_msg)
+            
+            all_processed_messages.extend(batch_processed)
+            print(f"Processed {len(batch_processed)} messages in this batch (total: {len(all_processed_messages)})")
+            
+            # Check if we've reached the requested count
+            if count and len(all_processed_messages) >= count:
+                all_processed_messages = all_processed_messages[:count]
+                print(f"Reached requested message count: {count}")
+                break
+            
+            # Check if we got fewer messages than requested (end of conversation)
+            if len(messages['items']) < batch_size:
+                print("Reached end of conversation")
+                break
+            
+            offset += batch_size
+            
+            # Small delay to avoid rate limiting
+            await asyncio.sleep(0.5)
         
-        print(f"Collected {len(processed_messages)} messages from VK")
-        return processed_messages
+        print(f"Collected {len(all_processed_messages)} messages from VK")
+        return all_processed_messages
         
     except Exception as e:
         print(f"Error collecting VK messages: {e}")

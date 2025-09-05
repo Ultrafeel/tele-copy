@@ -20,6 +20,8 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+#tele-copy project
+
 from os import getenv, makedirs
 import pickle
 from sys import exit
@@ -28,6 +30,9 @@ from telethon.tl.types import Message, MessageReplyHeader, InputPeerChannel
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
 from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, retry_pin_message, filter_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
+from utils.vk.auth import init_vk_session, get_vk_api
+from utils.vk.messages import copy_vk_messages_to_telegram
+from utils.vk.chat import get_vk_chat_info, list_vk_conversations, resolve_vk_chat_id
 from telethon import errors
 
 
@@ -45,8 +50,25 @@ load_dotenv(find_dotenv())
 phone = getenv("PHONE", None)
 api_id = getenv("API_ID", None)
 api_hash = getenv("API_HASH", None)
+
+# Check if VK mode is enabled
+vk_mode = getenv("VK_MODE", "false").lower() == "true"
+vk_source_chat_id = getenv("VK_SOURCE_CHAT_ID", None)
+vk_destination_telegram_id = getenv("VK_DESTINATION_TELEGRAM_ID", None)
+
 # Source and destination config check with optional topic support
-SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()
+if not vk_mode:
+    SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src_dst_id()
+else:
+    # For VK mode, we need different validation
+    if not vk_source_chat_id or not vk_destination_telegram_id:
+        print("\nError: For VK mode, please set VK_SOURCE_CHAT_ID and VK_DESTINATION_TELEGRAM_ID in .env file")
+        exit(1)
+    SOURCE_ID = None
+    DESTINATION_ID = int(vk_destination_telegram_id)
+    SOURCE_TOPIC_ID = None
+    DESTINATION_TOPIC_ID = getenv("DESTINATION_TOPIC_ID", None)
+    DESTINATION_TOPIC_ID = int(DESTINATION_TOPIC_ID) if DESTINATION_TOPIC_ID else None
 
 
 
@@ -55,6 +77,65 @@ SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src
 
 # Functions #
 #--------------------------------------------------------------------------
+
+# VK to Telegram copying function
+async def vk_to_telegram_main():
+    """Main function for VK to Telegram message copying."""
+    print("=== VK to Telegram Message Copier ===")
+    print(f"VK Source: {vk_source_chat_id}")
+    print(f"Telegram Destination: {vk_destination_telegram_id}")
+    if DESTINATION_TOPIC_ID:
+        print(f"Telegram Topic: {DESTINATION_TOPIC_ID}")
+    print("===================================\n")
+    
+    # Initialize VK session
+    print("Initializing VK session...")
+    vk_session = init_vk_session()
+    if not vk_session:
+        print("Failed to initialize VK session")
+        return
+    
+    vk_api = get_vk_api(vk_session)
+    
+    # Get VK chat info
+    vk_chat_info = get_vk_chat_info(vk_api, vk_source_chat_id)
+    print(f"VK Chat: {vk_chat_info['title']} (Type: {vk_chat_info['type']})")
+    
+    # Initialize Telegram client
+    print("Initializing Telegram client...")
+    async with TelegramClient(phone, api_id, api_hash) as tg:
+        await tg.start(phone)
+        
+        # Get Telegram destination info
+        try:
+            dst_entity = await tg.get_entity(int(vk_destination_telegram_id))
+            dst_title = get_title(dst_entity)
+            print(f"Telegram Destination: {dst_title}")
+        except Exception as e:
+            print(f"Error getting Telegram destination entity: {e}")
+            return
+        
+        # Get message count from user
+        try:
+            message_count = int(input("\nHow many messages to copy? (default: 200): ") or "200")
+        except ValueError:
+            message_count = 200
+        
+        # Copy messages from VK to Telegram
+        success = await copy_vk_messages_to_telegram(
+            vk_api=vk_api,
+            tg_client=tg,
+            vk_chat_id=vk_source_chat_id,
+            telegram_chat_id=vk_destination_telegram_id,
+            telegram_topic_id=str(DESTINATION_TOPIC_ID) if DESTINATION_TOPIC_ID else None,
+            message_count=message_count
+        )
+        
+        if success:
+            print("\n✅ VK to Telegram copying completed successfully!")
+        else:
+            print("\n❌ VK to Telegram copying failed or was cancelled.")
+
 
 #Main function
 async def main():
@@ -192,4 +273,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    if vk_mode:
+        asyncio.run(vk_to_telegram_main())
+    else:
+        asyncio.run(main())

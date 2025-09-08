@@ -8,7 +8,7 @@
             "name": "Tele-c Python Debugger:  File with Arguments",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}//main.py",
+            "program": "${workspaceFolder}/main.py",
             "console": "integratedTerminal",
             "justMyCode": false,
             "stopOnEntry": true

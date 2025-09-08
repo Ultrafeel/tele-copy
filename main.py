@@ -26,6 +26,7 @@ from sys import exit
 from telethon.sessions.sqlite import PeerChannel, PeerChat
 from telethon.tl.types import Message, MessageReplyHeader, InputPeerChannel
 from telethon.tl.functions.messages import GetHistoryRequest, GetRepliesRequest
+from telethon.tl.functions.messages import CheckChatInviteRequest
 from utils.telegram.messages import collect_messages, handle_source_messages, forward_source_messages, retry_pin_message, filter_messages
 from utils.telegram.chat import get_title, get_chat_ids, check_for_src_dst_id
 from telethon import errors
@@ -55,7 +56,23 @@ SOURCE_ID, DESTINATION_ID, SOURCE_TOPIC_ID, DESTINATION_TOPIC_ID = check_for_src
 
 # Functions #
 #--------------------------------------------------------------------------
-
+async def  get_entity_by_chat_invite(client, invite_hash):
+    try:
+        result = await client(CheckChatInviteRequest(invite_hash))
+    
+        if hasattr(result, 'chat'):
+            # If you're already a participant
+            entity = result.chat
+            print(f"Already joined - Channel: {entity.title}")
+        elif hasattr(result, 'title'):
+            # If you haven't joined yet
+            print(f"Preview - Channel: {result.title}")
+            print(f"Participants: {result.participants_count}")
+        
+        return result
+        # Note: You get limited information without joining
+    except Exception as e:
+        print(f"Error: {e}")
 #Main function
 async def main():
 
@@ -106,7 +123,16 @@ async def main():
         try:
             #Get Source and Destination Chat entity
             src_entity =await tg.get_entity(src_chat_id)
-            dst_entity =await tg.get_entity(dst_chat_id)
+            try:
+                dst_entity =await tg.get_entity(dst_chat_id)
+            except Exception as e:
+                print()
+                print("An Error occcured getting destination entity!")
+                print("-----------------------------")
+                print(f"Error: {e}")
+                dst_entity1 = await get_entity_by_chat_invite(tg, getenv("DESTINATION_INVITE_HASH", None))
+                dst_entity = dst_entity1.chat
+
         except Exception as e:
             print()
             print("An Error occcured getting source or destination entity!")
